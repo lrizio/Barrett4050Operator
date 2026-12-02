@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barrett 4050 Operator</title>
+<meta name="description" content="Barrett 4050 Operator: a free Windows control panel for the Barrett 4050 HF SDR transceiver over Ethernet or WiFi, with tuning, calls, meters, an audio waterfall and Listen.">
+<link rel="icon" href="favicon.png">
+<style>
+  :root {
+    --bg: #14181d; --panel: #1a1f26; --screen: #080d10; --edge: #3a414c;
+    --text: #eef3f8; --dim: #a7b3c0; --faint: #56606b;
+    --green: #57e39a; --blue: #6cb6ff; --amber: #ffbf5f; --red: #ff7a6b;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  a { color: var(--blue); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(20,24,29,.92);
+               backdrop-filter: blur(6px); border-bottom: 1px solid var(--edge); }
+  header.top .wrap { display: flex; align-items: center; gap: 24px; height: 56px; }
+  .brand { font-weight: 700; letter-spacing: .14em; text-decoration: none; color: var(--text); white-space: nowrap; }
+  .brand span { color: var(--green); }
+  nav { display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { color: var(--dim); text-decoration: none; font-size: 14px; white-space: nowrap; }
+  nav a:hover { color: var(--text); }
+
+  .hero { padding: 56px 0 32px; text-align: center; }
+  .hero h1 { font-size: clamp(30px, 6vw, 50px); letter-spacing: .12em; margin: 0 0 8px; }
+  .hero h1 span { color: var(--green); }
+  .hero p.lead { color: var(--dim); font-size: clamp(17px, 2.2vw, 20px); max-width: 720px; margin: 0 auto 28px; }
+  .btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 12px 22px; border-radius: 8px; text-decoration: none; font-weight: 600;
+         color: var(--text); background: linear-gradient(#4a525e, #343a44); border: 1px solid #12161b;
+         box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 2px 6px rgba(0,0,0,.4); }
+  .btn.primary { background: linear-gradient(#3b86cc, #2f6fb0); border-color: #6cb6ff; }
+  .btn:hover { filter: brightness(1.12); }
+  .meta { color: var(--faint); font-size: 14px; margin-top: 14px; }
+
+  .shot { border: 1px solid var(--edge); border-radius: 10px; background: var(--screen); overflow: hidden;
+          box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .shot img { display: block; width: 100%; height: auto; }
+
+  section { padding: 48px 0; border-top: 1px solid #22282f; }
+  h2 { font-size: 26px; letter-spacing: .06em; margin: 0 0 6px; }
+  h2::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+               background: var(--green); box-shadow: 0 0 8px var(--green); margin-right: 12px; vertical-align: middle; }
+  .sub { color: var(--dim); margin: 0 0 24px; }
+
+  .tabkeys { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .tabkeys button { font: inherit; font-size: 13px; letter-spacing: .06em; color: var(--text); cursor: pointer;
+                    padding: 7px 12px; border-radius: 6px; border: 1px solid #12161b;
+                    background: linear-gradient(#4a525e, #343a44); }
+  .tabkeys button[aria-selected="true"] { background: linear-gradient(#3b86cc, #2f6fb0); border-color: var(--blue); }
+  .caption { color: var(--dim); margin: 12px 2px 0; min-height: 3.2em; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 18px 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; color: var(--blue); }
+  .card p { margin: 0; color: var(--dim); font-size: 15px; }
+  table.blocks { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.blocks th, table.blocks td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #22282f; }
+  table.blocks th { color: var(--dim); font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  table.blocks td:first-child { color: var(--green); white-space: nowrap; }
+  table.blocks td:nth-child(2) { white-space: nowrap; }
+  ol.steps { padding-left: 22px; } ol.steps li { margin-bottom: 10px; }
+  code { background: var(--screen); border: 1px solid #262d35; border-radius: 4px; padding: 1px 6px; font-size: 14px; }
+
+  .legal { background: var(--panel); border: 1px solid var(--edge); border-left: 4px solid var(--amber);
+           border-radius: 10px; padding: 22px 26px; }
+  .legal h3 { margin: 18px 0 4px; font-size: 16px; color: var(--amber); }
+  .legal h3:first-child { margin-top: 0; }
+  .legal p { margin: 0; color: var(--dim); font-size: 15px; }
+  .warn { color: var(--text); font-weight: 600; }
+
+  footer { border-top: 1px solid #22282f; padding: 28px 0 40px; color: var(--faint); font-size: 13px; }
+  footer p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">BARRETT 4050 <span>OPERATOR</span></a>
+    <nav>
+      <a href="#tour">Tour</a><a href="#features">Features</a><a href="#start">Get started</a><a href="#privacy">Privacy</a><a href="#disclaimer">Disclaimer</a>
+      <a href="https://github.com/lrizio/Barrett4050Operator">GitHub</a>
+      <a href="https://lrizio.github.io/RigDeck/">Rig Deck</a>
+      <a href="https://lrizio.github.io/ShackDash/">ShackDash</a>
+    </nav>
+  </div>
+</header>
+<main>
+<div class="wrap">
+  <div class="hero">
+    <h1>BARRETT 4050 <span>OPERATOR</span></h1>
+    <p class="lead">A free Windows control panel for the Barrett 4050 HF SDR transceiver, over Ethernet or WiFi: tune, call, scan, watch the audio waterfall and listen to the receiver.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/lrizio/Barrett4050Operator/releases/latest">Download for Windows</a>
+      <a class="btn" href="https://github.com/lrizio/Barrett4050Operator">View source</a>
+    </div>
+    <p class="meta">Version 0.11.1 · Windows 10/11 64-bit · No installer, no account, no telemetry · MIT licence · unofficial</p>
+  </div>
+  <div class="shot"><img src="screenshot.png" alt="Barrett 4050 Operator main window"></div>
+</div>
+
+<section id="tour"><div class="wrap">
+  <h2>A quick tour</h2>
+  <p class="sub">Real screenshots of the program, running against a simulated radio.</p>
+  <div class="tabkeys" role="tablist" id="tabkeys"></div>
+  <div class="shot"><img id="tabimg" src="guide/Tune.png" alt=""></div>
+  <p class="caption" id="tabcap"></p>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <h2>What it does</h2>
+  <p class="sub">The operating side of the radio, on a big screen.</p>
+  <div class="grid">
+    <div class="card"><h3>Tune your way</h3><p>Keypad entry, five step sizes (1 Hz to 10 kHz), mouse-wheel tuning over the frequency, a channel list and band calling-frequency buttons.</p></div>
+    <div class="card"><h3>Receiver and Tx settings</h3><p>Mute, noise reduction, noise blanker, preamp, AGC, bandwidth, Tx power and timeout, with live S-meter, current, voltage and temperature.</p></div>
+    <div class="card"><h3>Calls</h3><p>Beacon, Selcall, Telcall, Pagecall, status call, GPS request and hang-up, plus group calls. Every call transmits, and asks first.</p></div>
+    <div class="card"><h3>Audio waterfall</h3><p>A spectrum and scrolling waterfall of the received audio, with the real frequency under the pointer.</p></div>
+    <div class="card"><h3>Listen</h3><p>The radio's received audio on your PC speakers, with a device picker and a test tone.</p></div>
+    <div class="card"><h3>Safe by design</h3><p>A fixed allow-list of commands, confirmation ticks for anything that transmits, and a 30 second PTT watchdog.</p></div>
+  </div>
+</div></section>
+
+<section id="start"><div class="wrap">
+  <h2>Get started</h2>
+  <ol class="steps">
+    <li>Download <code>Barrett4050Operator-0.11.1-windows.zip</code> from the <a href="https://github.com/lrizio/Barrett4050Operator/releases/latest">latest release</a>, unzip and run <code>Barrett4050Operator.exe</code>. It is not code-signed, so SmartScreen may warn: <em>More info</em>, then <em>Run anyway</em>. Allow network access when Windows asks (the radio's audio needs it).</li>
+    <li>Close the official Barrett Remote Control app (the radio accepts one control client at a time).</li>
+    <li>Type the radio's IP address (Settings, Network on the radio) and press <b>Connect</b>.</li>
+    <li>Read the User Guide PDF in the zip. Try transmitting things into a dummy load first.</li>
+  </ol>
+</div></section>
+
+<section id="privacy"><div class="wrap">
+  <h2>Privacy</h2>
+  <p class="sub">No telemetry and no server of its own. The only internet request is an optional update check at start-up (one small request to GitHub's public "latest release" record; GitHub sees your IP address). Untick <b>Check for updates</b> to turn it off. The author receives nothing from your copy.</p>
+</div></section>
+
+<section id="disclaimer"><div class="wrap">
+  <h2>Disclaimer</h2>
+  <div class="legal">
+    <h3>Unofficial, and it can transmit</h3>
+    <p class="warn">This is an independent hobby project, not made or endorsed by Barrett Communications, tried on one radio only. It can key the transmitter, run the antenna tuner and send calls. Use a dummy load while testing, check everything before you transmit, and never use it for safety-of-life purposes.</p>
+    <h3>No warranty</h3>
+    <p>Provided "as is" under the MIT licence, with no warranty. The author is not liable for any loss or damage, including damage to equipment, unintended transmissions or licence infringements. Full terms: <a href="https://github.com/lrizio/Barrett4050Operator/blob/main/DISCLAIMER.md">DISCLAIMER.md</a>.</p>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap"><p>Barrett 4050 Operator · MIT licence · Copyright (c) 2026 VK3EI · Barrett and the radio's model names belong to their owners.</p></div></footer>
+<script>
+const tabs = [["Tune","Tune","Frequency, S-meter and meters; keypad, step buttons, band and mode buttons, free-scroll tuning."],
+  ["Receiver","Receiver","Mute, noise reduction, noise blanker, preamp, AGC hang, broadcast filter and audio bandwidth."],
+  ["Transmit","Transmit","Tx power, timeout and beep, and PTT (keys the transmitter, no voice audio) behind a confirmation tick."],
+  ["Scan","Scan","Start and stop a scan, pick the scan table, rate, dwell and resume time."],
+  ["IO","I/O & System","Antenna types, line audio, serial and alarm settings, DV baud rate and system information."]];
+const keys = document.getElementById("tabkeys"), img = document.getElementById("tabimg"), cap = document.getElementById("tabcap");
+function show(i) { img.src = "guide/" + tabs[i][0] + ".png"; cap.textContent = tabs[i][2];
+  [...keys.children].forEach((b, k) => b.setAttribute("aria-selected", k === i)); }
+tabs.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t[1]; b.onclick = () => show(i); keys.appendChild(b); });
+show(0);
+</script>
+</body></html>
