@@ -24,12 +24,13 @@ import barrett_writer as w
 import numpy as np
 import audio_out
 from updatecheck import UpdateChecker
+from widgets import SMeterWidget, TuneKnob
 from scope import SpectrumEngine, audio_to_rf_hz, colour_for, SAMPLE_RATE
 from barrett_link import LinkError, RadioLink
 from radio import (HAM_BANDS_KHZ, CALLING_FREQS, ANT1_TYPES, ANT2_TYPES, LINE_AUDIO, ALARM_MODES, DV_BAUDS, TEMP_UNITS, AUDIO_BW, LEVELS3, MODES, MUTE_TYPES, NR_LEVELS, Operator, SCAN_DWELL_S, SCAN_RATES_MS, SCAN_RESUME,
                    TX_POWERS, TX_TIMEOUTS, s_text, s_units)
 
-VERSION = "0.11.1"
+VERSION = "0.12.0"
 APP_NAME = "Barrett 4050 Operator"
 DEFAULT_HOST = ""                                   # blank: type the radio's IP address and press Connect
 
@@ -81,6 +82,7 @@ QLabel#chip { color:#cfe0ff; border:1px solid #2a364b; border-radius:9px; paddin
 
 
 STEPS_HZ = [("1 Hz", 1), ("10 Hz", 10), ("100 Hz", 100), ("1 kHz", 1000), ("10 kHz", 10000)]
+STEPS_HZ_REV = [(hz, txt) for txt, hz in STEPS_HZ]
 
 
 def parse_frequency(text: str, unit: str) -> int:
@@ -358,27 +360,27 @@ class MainWindow(QMainWindow):
         fl_ = QVBoxLayout(ff)
         fl_.setContentsMargins(0, 0, 0, 0)
         fl_.addWidget(self.lbl_freq)
-        g.addWidget(ff, 0, 0, 2, 1)
+        g.addWidget(ff, 0, 0)
         self.lbl_chan = QLabel("Channel -")
         self.lbl_chan.setFont(QFont("Segoe UI", 15))
-        g.addWidget(self.lbl_chan, 0, 1, 1, 3)
+        g.addWidget(self.lbl_chan, 1, 0)
         chips = QHBoxLayout()
         self.chip_mode, self.chip_power, self.chip_band, self.chip_state = (QLabel("-") for _ in range(4))
         for c in (self.chip_mode, self.chip_power, self.chip_band, self.chip_state):
             c.setObjectName("chip")
             chips.addWidget(c)
         chips.addStretch(1)
-        g.addLayout(chips, 1, 1, 1, 3)
-        self.smeter = QProgressBar()
-        self.smeter.setRange(-120, -30)
-        self.smeter.setTextVisible(False)
-        g.addWidget(self.smeter, 2, 0, 1, 3)
+        g.addLayout(chips, 2, 0)
+        self.smeter = SMeterWidget()                       # analog S meter, to the right of the frequency
+        g.addWidget(self.smeter, 0, 1, 3, 1, Qt.AlignCenter)
+        g.setColumnStretch(1, 1)
         self.lbl_s = QLabel("S-meter -")
         self.lbl_s.setFont(QFont("Consolas", 12))
-        g.addWidget(self.lbl_s, 2, 3)
+        self.lbl_s.setAlignment(Qt.AlignCenter)
+        g.addWidget(self.lbl_s, 3, 1)
         self.lbl_meters = QLabel("- V   - A   - °C")
         self.lbl_meters.setFont(QFont("Consolas", 12))
-        g.addWidget(self.lbl_meters, 3, 0, 1, 4)
+        g.addWidget(self.lbl_meters, 3, 0)
         steprow = QHBoxLayout()
         self.btn_keypad = QPushButton("⌨ Keypad")
         self.btn_keypad.setToolTip("Type a frequency directly")
@@ -424,7 +426,23 @@ class MainWindow(QMainWindow):
         self._level_timer.setInterval(300)
         self._level_timer.timeout.connect(self._show_level)
         self.listener = None
-        g.addLayout(steprow, 4, 0, 1, 4)
+        g.addLayout(steprow, 4, 0, 1, 2)
+        self.knob = TuneKnob()                             # on-screen tuning knob: each click moves one step (the selected one)
+        g.addWidget(self.knob, 0, 2, 4, 1, Qt.AlignCenter)
+        updown = QHBoxLayout()
+        self.btn_down, self.btn_up = QPushButton("▼ Down"), QPushButton("Up ▲")
+        for b_, sign in ((self.btn_down, -1), (self.btn_up, 1)):
+            b_.setAutoRepeat(True)
+            b_.setAutoRepeatDelay(400)
+            b_.setAutoRepeatInterval(100)
+            b_.setToolTip("One step down / up (hold to repeat) - for fine tuning")
+            b_.clicked.connect(lambda _=False, sg=sign: self._wheel_tune(sg))
+            updown.addWidget(b_)
+        g.addLayout(updown, 4, 2)
+        self.knob.stepped.connect(self._wheel_tune)
+        for hz_, b_ in self.step_btns.items():
+            b_.toggled.connect(lambda on, t=dict(STEPS_HZ_REV)[hz_]: on and self.knob.set_label(t))
+        self.knob.set_label(dict(STEPS_HZ_REV)[self._step_hz()])
         self._wheel_acc = 0
         self._pending_hz = None
         self._wheel_timer = QTimer(self)
@@ -528,11 +546,17 @@ class MainWindow(QMainWindow):
         right.addWidget(mg)
 
         tg = QGroupBox("Antenna tuner")
-        tl = QVBoxLayout(tg)
-        self.btn_tune = QPushButton("ATU Tune…  (TRANSMITS a carrier)")
+        tl = QGridLayout(tg)
+        self.btn_tune = QPushButton("ATU Tune…")
         self.btn_tune.setObjectName("danger")
+        self.btn_tune.setToolTip("TRANSMITS a carrier - asks for confirmation first")
         self.btn_tune.clicked.connect(self._tune)
-        tl.addWidget(self.btn_tune)
+        tl.addWidget(self.btn_tune, 0, 0)                  # one third of the row: the same width as Down / Go / Up
+        warn_tune = QLabel("TRANSMITS a carrier (asks first)")
+        warn_tune.setStyleSheet("color:#e0b04a")
+        tl.addWidget(warn_tune, 0, 1, 1, 2)
+        for c_ in range(3):
+            tl.setColumnStretch(c_, 1)
         right.addWidget(tg)
         right.addStretch(1)
         h.addLayout(right, 2)
@@ -1117,7 +1141,7 @@ class MainWindow(QMainWindow):
             bits.append("SCANNING")
         self.chip_state.setText(" · ".join(bits) if bits else "Rx")
         if s.dbm is not None:
-            self.smeter.setValue(max(-120, min(-30, s.dbm)))
+            self.smeter.set_dbm(s.dbm)
             self.lbl_s.setText(s_text(s.dbm))
         if s.supply_v is not None:
             self.lbl_meters.setText(f"{s.supply_v:4.1f} V (Rx)   {s.current_a:4.2f} A   {s.temp_c} °C   Tx {s.tx_v:.1f} V")
